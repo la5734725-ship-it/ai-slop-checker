@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI文章っぽさ自動診断チェッカー｜無料・登録不要</title>
+  <meta name="description" content="ChatGPTやClaudeで作った日本語文章を貼るだけで、AIっぽさがバレる表現を自動検出し、自然な人間らしい文章に直すコツを表示する無料ツール。" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 28px 16px 64px; }
+    header { margin-bottom: 24px; }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: clamp(22px, 4vw, 30px); margin: 0 0 8px; letter-spacing: -0.02em; }
+    .lead { margin: 0; color: var(--muted); font-size: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+    textarea {
+      width: 100%;
+      min-height: 190px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 15px;
+      line-height: 1.7;
+      font-family: inherit;
+      resize: vertical;
+      color: var(--ink);
+    }
+    textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-sub { background: #f1f5f9; color: var(--ink); }
+    .btn-sub:hover { background: #e2e8f0; }
+    .meta { font-size: 13px; color: var(--muted); }
+    .score-box {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+    @media (max-width: 600px) { .score-box { grid-template-columns: 1fr; } }
+    .score-ring {
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .score-num { font-size: 38px; font-weight: 800; line-height: 1.1; }
+    .score-label { font-size: 12px; font-weight: 700; margin-top: 4px; }
+    .lvl-high { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .lvl-mid { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+    .lvl-low { background: var(--ok-soft); color: var(--ok); border-color: #a7f3d0; }
+    .finding {
+      border-left: 4px solid var(--danger);
+      background: #fafafa;
+      padding: 12px 14px;
+      border-radius: 0 10px 10px 0;
+      margin-bottom: 10px;
+    }
+    .finding.warn { border-left-color: var(--warn); }
+    .finding-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+    .finding-hit {
+      font-size: 13px;
+      background: #fff;
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin: 6px 0;
+      color: #b91c1c;
+    }
+    .finding-tip { font-size: 13px; color: var(--muted); margin: 0; }
+    .preview {
+      white-space: pre-wrap;
+      font-size: 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 10px;
+      line-height: 1.8;
+    }
+    mark { background: #fee2e2; color: #991b1b; padding: 1px 4px; border-radius: 4px; font-weight: 600; }
+    .cta {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 20px;
+      margin-top: 24px;
+    }
+    .cta h2 { margin: 0 0 8px; font-size: 18px; }
+    .cta p { margin: 0 0 14px; font-size: 14px; color: #cbd5e1; }
+    .cta a {
+      display: inline-block;
+      background: #38bdf8;
+      color: #0f172a;
+      text-decoration: none;
+      font-weight: 800;
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-size: 14px;
+      margin-right: 10px;
+      margin-bottom: 8px;
+    }
+    .cta a.ghost {
+      background: transparent;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      font-weight: 600;
+    }
+    footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">完全無料・ブラウザ完結（文章は外部送信されません）</span>
+      <h1>AI文章っぽさ自動診断チェッカー</h1>
+      <p class="lead">ChatGPTやClaudeの下書きを貼り付けるだけで、読者に「AIだな」とバレる定型表現・リズムのクセを自動検出し、直し方を表示します。</p>
+    </header>
+
+    <section class="card">
+      <label for="input">診断したい文章を貼り付け</label>
+      <textarea id="input" placeholder="ここにブログ記事・note・提案文・SNS投稿などの下書きを貼り付けてください..."></textarea>
+      <div class="actions">
+        <div class="btn-group">
+          <button class="btn-primary" id="runBtn">AIっぽさを診断する</button>
+          <button class="btn-sub" id="sampleBtn">サンプル文章を入れる</button>
+          <button class="btn-sub" id="clearBtn">クリア</button>
+        </div>
+        <span class="meta" id="charCount">0文字</span>
+      </div>
+    </section>
+
+    <section class="card" id="resultCard" style="display:none;">
+      <div class="score-box">
+        <div class="score-ring" id="scoreRing">
+          <div class="score-num" id="scoreNum">0</div>
+          <div class="score-label" id="scoreLabel">AIっぽさ指数</div>
+        </div>
+        <div>
+          <div style="font-weight:800;font-size:17px;margin-bottom:4px;" id="verdictTitle"></div>
+          <p style="margin:0;font-size:14px;color:var(--muted);" id="verdictDesc"></p>
+        </div>
+      </div>
+
+      <h3 style="margin:22px 0 10px;font-size:15px;">検出されたAIっぽさのクセ</h3>
+      <div id="findings"></div>
+
+      <h3 style="margin:22px 0 10px;font-size:15px;">該当箇所のハイライト</h3>
+      <div class="preview" id="preview"></div>
+    </section>
+
+    <section class="cta">
+      <h2>「直す時間がない」「人間らしい記事に仕上げたい」方へ</h2>
+      <p>AI下書きを自然な日本語へ整えるリライト（無料300字お試し付き・テキスト完結）や、AIっぽさが出ない専用プロンプト設計も公開しています。</p>
+      <a href="https://coconala.com/services/4580976" target="_blank" rel="noopener">AI記事リライトを見る（ココナラ）</a>
+      <a class="ghost" href="https://ai0024.substack.com/p/ai53beforeafter" target="_blank" rel="noopener">直し方の実例記事を読む</a>
+    </section>
+
+    <footer>
+      AI Lab 0024｜完全ローカル動作（入力テキストはサーバーに保存・送信されません）
+    </footer>
+  </div>
+
+  <script>
+    const RULES = [
+      {
+        id: 'rhetorical',
+        title: '冒頭・文中の「〜ではありませんか？」系',
+        weight: 18,
+        severity: 'high',
+        regex: /(ありませんか？|ではないでしょうか？|思っていませんか？|感じていませんか？|悩んでいませんか？)/g,
+        tip: '問いかけを削り、1行目から「結論」または「具体的な数字・事実」で始めると一気に自然な文章になります。'
+      },
+      {
+        id: 'hype_conn',
+        title: '大げさな接続・強調（「実は〜なのです」「驚くべきことに」等）',
+        weight: 15,
+        severity: 'high',
+        regex: /(実は[、,]?|驚くべきことに|重要なのは|見逃せないのが|〜なのです|なのです。|と言えるでしょう)/g,
+        tip: '装飾的な前置きをそのまま削除しても意味は100%通じます。言い切り（〜だ／〜です）に変えてください。'
+      },
+      {
+        id: 'closing',
+        title: '定型すぎる締め（「いかがでしたでしょうか」「ぜひ〜してみてください」）',
+        weight: 20,
+        severity: 'high',
+        regex: /(いかがでしたでしょうか|いかがだったでしょうか|ぜひ[、,]?.*?(試して|実践して|活用して|参考にして)みて|参考になれば幸いです)/g,
+        tip: '定型挨拶を消し、「読者が今日5分でできる最初の1アクション」だけを書いて終わると信頼感が上がります。'
+      },
+      {
+        id: 'abstract',
+        title: '抽象語のかたまり（効率化・最大化・最適化・実現します 等）',
+        weight: 12,
+        severity: 'warn',
+        regex: /(効率的なアプローチ|生産性の向上を実現|最大限に活用|劇的に改善|飛躍的に向上|最適化を実現|包括的な|革新的な)/g,
+        tip: '「誰が・何を・何分短縮できるか」という具体的な数字や行動に置き換えると説得力が出ます。'
+      },
+      {
+        id: 'colon_bullets',
+        title: '箇条書きの「：」＋太字パターンの多用',
+        weight: 14,
+        severity: 'warn',
+        regex: /(^[・\-*●■]\s*[^：\n]{2,18}：)/gm,
+        tip: '全項目を同じ「見出し：説明」リズムにするとAI感が出ます。大事な3点だけ箇条書きにし、残りは地の文に戻してください。'
+      },
+      {
+        id: 'bracket_spam',
+        title: '【】や装飾記号の連続使用',
+        weight: 10,
+        severity: 'warn',
+        regex: /(【[^】]{2,20}】)/g,
+        minCount: 4,
+        tip: '【】は記事全体で2〜3箇所までに絞ると、売り込み感・AIテンプレ感が薄れます。'
+      }
+    ];
+
+    const inputEl = document.getElementById('input');
+    const charCountEl = document.getElementById('charCount');
+    const resultCard = document.getElementById('resultCard');
+
+    inputEl.addEventListener('input', () => {
+      charCountEl.textContent = `${inputEl.value.length}文字`;
+    });
+
+    document.getElementById('sampleBtn').addEventListener('click', () => {
+      inputEl.value = `毎日のブログ執筆、時間がかかって大変ではありませんか？\n実は、多くの人が効率的なアプローチを知らないまま作業しているのです。\n\n【AI活用のメリット】\n・時短効果：作業時間を大幅に短縮できます。\n・品質安定：生産性の向上を実現します。\n・継続性：モチベーションを維持できます。\n\n驚くべきことに、プロンプトを少し変えるだけで結果は劇的に改善します。\nいかがでしたでしょうか？ぜひ今日から試してみてください！`;
+      charCountEl.textContent = `${inputEl.value.length}文字`;
+      diagnose();
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      inputEl.value = '';
+      charCountEl.textContent = '0文字';
+      resultCard.style.display = 'none';
+    });
+
+    document.getElementById('runBtn').addEventListener('click', diagnose);
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function diagnose() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      let score = 0;
+      const hits = [];
+      const highlightPatterns = [];
+
+      for (const rule of RULES) {
+        const matches = [...text.matchAll(rule.regex)].map(m => m[0]);
+        const threshold = rule.minCount || 1;
+        if (matches.length >= threshold) {
+          score += rule.weight + Math.min((matches.length - 1) * 5, 15);
+          hits.push({ rule, matches });
+          highlightPatterns.push(rule.regex);
+        }
+      }
+
+      // Long sentence check
+      const sentences = text.split(/[。\n]/).map(s => s.trim()).filter(Boolean);
+      const longSentences = sentences.filter(s => s.length >= 95);
+      if (longSentences.length > 0) {
+        score += Math.min(longSentences.length * 8, 20);
+        hits.push({
+          rule: {
+            title: `1文が長すぎる箇所（95文字以上が${longSentences.length}文）`,
+            severity: 'warn',
+            tip: '1文は50〜70文字以内を目安に2文へ分割すると、スマホでもスッと読める自然なリズムになります。'
+          },
+          matches: longSentences.map(s => s.slice(0, 48) + '…')
+        });
+      }
+
+      score = Math.min(score, 100);
+
+      const ring = document.getElementById('scoreRing');
+      const num = document.getElementById('scoreNum');
+      const verdictTitle = document.getElementById('verdictTitle');
+      const verdictDesc = document.getElementById('verdictDesc');
+
+      num.textContent = `${score}点`;
+      ring.className = 'score-ring ' + (score >= 60 ? 'lvl-high' : score >= 25 ? 'lvl-mid' : 'lvl-low');
+
+      if (score >= 60) {
+        verdictTitle.textContent = 'AI作成だと一発で気づかれやすい状態です';
+        verdictDesc.textContent = '下の赤枠の表現を削るだけで、読了率と信頼感が大きく変わります。';
+      } else if (score >= 25) {
+        verdictTitle.textContent = '少しAIっぽいクセが残っています';
+        verdictDesc.textContent = 'あと2〜3箇所を手直しすれば、人間が書いた自然な文章になります。';
+      } else {
+        verdictTitle.textContent = 'かなり自然な文章です';
+        verdictDesc.textContent = '典型的なAI定型句はほとんど見当たりません。このまま公開して問題ない水準です。';
+      }
+
+      const findingsEl = document.getElementById('findings');
+      if (hits.length === 0) {
+        findingsEl.innerHTML = '<p style="font-size:14px;color:var(--ok);margin:0;">目立つAI定型表現は検出されませんでした。</p>';
+      } else {
+        findingsEl.innerHTML = hits.map(h => `
+          <div class="finding ${h.rule.severity === 'warn' ? 'warn' : ''}">
+            <div class="finding-title">${escapeHtml(h.rule.title)}（${h.matches.length}件）</div>
+            <div class="finding-hit">${h.matches.slice(0, 4).map(escapeHtml).join(' / ')}</div>
+            <p class="finding-tip">直し方：${escapeHtml(h.rule.tip)}</p>
+          </div>
+        `).join('');
+      }
+
+      let highlighted = escapeHtml(text);
+      for (const rx of highlightPatterns) {
+        highlighted = highlighted.replace(rx, m => `<mark>${m}</mark>`);
+      }
+      document.getElementById('preview').innerHTML = highlighted;
+      resultCard.style.display = 'block';
+    }
+  </script>
+</body>
+  </html>
